@@ -13,12 +13,12 @@ const corsHeaders = {
 
 const cachedCorsHeaders = {
   ...corsHeaders,
-  // Cache on browser for 1 hour, on Vercel Edge CDN for 24 hours, serve stale up to 7 days
-  // Combined with Vercel's shared Data Cache (unstable_cache), product page traffic & global bots
-  // will not wake up Neon Postgres.
-  "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-  "CDN-Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
-  "Vercel-CDN-Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+  // Short 60s Edge/browser cache so PDF uploads & date edits appear within 1 minute.
+  // The underlying data is cached for 24h in Vercel's shared Data Cache (unstable_cache)
+  // and invalidated via revalidateTag(), so this still causes 0 Neon DB wakeups!
+  "Cache-Control": "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
+  "CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+  "Vercel-CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
 };
 
 export async function OPTIONS() {
