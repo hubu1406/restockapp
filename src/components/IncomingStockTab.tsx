@@ -443,9 +443,16 @@ export default function IncomingStockTab({
             </p>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-2.5">
             <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Utsolgt produkt
+            </div>
+            <div className="text-center text-xs text-slate-600 font-medium">
+              {expectedDateInput.trim()
+                ? /^forventet/i.test(expectedDateInput.trim())
+                  ? expectedDateInput.trim()
+                  : `Forventet tilbake på lager: ${expectedDateInput.trim()}`
+                : "Forventet tilbake på lager: Midten av februar"}
             </div>
             <button
               type="button"
@@ -455,13 +462,6 @@ export default function IncomingStockTab({
             >
               {buttonText}
             </button>
-            <div className="text-center text-xs text-slate-600 font-medium pt-0.5">
-              {expectedDateInput.trim()
-                ? /^forventet/i.test(expectedDateInput.trim())
-                  ? expectedDateInput.trim()
-                  : `Forventet tilbake på lager: ${expectedDateInput.trim()}`
-                : "Forventet tilbake på lager: Midten av februar"}
-            </div>
           </div>
 
           <div className="text-xs text-slate-500 bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 leading-relaxed">
