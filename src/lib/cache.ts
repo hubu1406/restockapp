@@ -45,6 +45,18 @@ export async function getPendingVariantIdsCached(shopDomain?: string): Promise<s
 const fetchShopWidgetConfig = unstable_cache(
   async (normalizedDomain: string) => {
     const shop = await getOrCreateShop(normalizedDomain);
+    const expectedRows = await prisma.expectedRestock.findMany({
+      where: { shopId: shop.id },
+      select: { barcode: true, expectedDate: true },
+    });
+
+    const expectedRestocks: Record<string, string> = {};
+    for (const row of expectedRows) {
+      if (row.barcode && row.expectedDate) {
+        expectedRestocks[row.barcode.trim()] = row.expectedDate.trim();
+      }
+    }
+
     return {
       shopDomain: shop.shopDomain,
       widget: {
@@ -57,11 +69,12 @@ const fetchShopWidgetConfig = unstable_cache(
         successMessage: shop.successMessage,
         showMarketingOptIn: shop.showMarketingOptIn,
       },
+      expectedRestocks,
     };
   },
   ["shop-widget-config"],
   {
-    revalidate: 86400, // 24 hours (also invalidated immediately on settings update)
+    revalidate: 86400, // 24 hours (also invalidated immediately on settings or expected restock update)
     tags: [CACHE_TAGS.SHOP_WIDGET_CONFIG],
   }
 );

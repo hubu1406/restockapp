@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const [subscriptions, notificationLogs] = await Promise.all([
+    const [subscriptions, notificationLogs, expectedRestocks] = await Promise.all([
       prisma.waitlistSubscription.findMany({
         where: { shopId: shop.id },
         orderBy: { createdAt: "desc" },
@@ -87,6 +87,10 @@ export async function GET(req: NextRequest) {
         where: { shopId: shop.id },
         orderBy: { createdAt: "desc" },
         take: 50,
+      }),
+      prisma.expectedRestock.findMany({
+        where: { shopId: shop.id },
+        orderBy: [{ updatedAt: "desc" }, { barcode: "asc" }],
       }),
     ]);
 
@@ -181,6 +185,7 @@ export async function GET(req: NextRequest) {
       topVariants,
       subscriptions,
       notificationLogs,
+      expectedRestocks,
       sampleEmailPreview: samplePreview,
       environment: {
         isLiveResendConfigured,
@@ -374,6 +379,123 @@ export async function POST(req: NextRequest) {
       });
       invalidatePendingVariantsCache();
       return NextResponse.json({ ok: true, message: "Mockup products cleared." });
+    }
+
+    if (action === "save_expected_restocks") {
+      const { expectedDate, sourceName, items } = body;
+      const cleanDate = String(expectedDate || "").trim();
+      if (!cleanDate) {
+        return NextResponse.json(
+          { error: "Expected restock date text is required." },
+          { status: 400 }
+        );
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        return NextResponse.json(
+          { error: "At least one barcode is required." },
+          { status: 400 }
+        );
+      }
+
+      const validItems = items
+        .map((it: { barcode?: string; productNote?: string }) => ({
+          barcode: String(it.barcode || "").trim(),
+          productNote: String(it.productNote || "").trim() || null,
+        }))
+        .filter((it) => it.barcode.length >= 6);
+
+      if (validItems.length === 0) {
+        return NextResponse.json(
+          { error: "No valid barcodes provided." },
+          { status: 400 }
+        );
+      }
+
+      const cleanSource = sourceName ? String(sourceName).trim() : null;
+
+      await prisma.$transaction(
+        validItems.map((it) =>
+          prisma.expectedRestock.upsert({
+            where: {
+              shopId_barcode: {
+                shopId: shop.id,
+                barcode: it.barcode,
+              },
+            },
+            update: {
+              expectedDate: cleanDate,
+              sourceName: cleanSource,
+              productNote: it.productNote ?? undefined,
+            },
+            create: {
+              shopId: shop.id,
+              barcode: it.barcode,
+              expectedDate: cleanDate,
+              sourceName: cleanSource,
+              productNote: it.productNote,
+            },
+          })
+        )
+      );
+
+      invalidateWidgetConfigCache();
+
+      return NextResponse.json({
+        ok: true,
+        savedCount: validItems.length,
+        expectedDate: cleanDate,
+      });
+    }
+
+    if (action === "update_expected_restock_date") {
+      const { id, sourceName, expectedDate } = body;
+      const cleanDate = String(expectedDate || "").trim();
+      if (!cleanDate) {
+        return NextResponse.json({ error: "Expected date text is required." }, { status: 400 });
+      }
+
+      if (id) {
+        await prisma.expectedRestock.update({
+          where: { id: String(id) },
+          data: { expectedDate: cleanDate },
+        });
+      } else if (sourceName) {
+        await prisma.expectedRestock.updateMany({
+          where: { shopId: shop.id, sourceName: String(sourceName) },
+          data: { expectedDate: cleanDate },
+        });
+      } else {
+        return NextResponse.json({ error: "id or sourceName is required." }, { status: 400 });
+      }
+
+      invalidateWidgetConfigCache();
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_expected_restock") {
+      const { id } = body;
+      await prisma.expectedRestock.delete({
+        where: { id: String(id) },
+      });
+      invalidateWidgetConfigCache();
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_expected_restock_batch") {
+      const { sourceName, clearAll } = body;
+      if (clearAll) {
+        await prisma.expectedRestock.deleteMany({
+          where: { shopId: shop.id },
+        });
+      } else if (sourceName) {
+        await prisma.expectedRestock.deleteMany({
+          where: { shopId: shop.id, sourceName: String(sourceName) },
+        });
+      } else {
+        return NextResponse.json({ error: "sourceName or clearAll required." }, { status: 400 });
+      }
+      invalidateWidgetConfigCache();
+      return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

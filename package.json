@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && node scripts/vercel-db-push.js && next build",
     "start": "next start",
     "lint": "next lint",
     "db:push": "prisma db push"
@@ -15,7 +15,8 @@
     "next": "^15.2.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "resend": "^4.2.0"
+    "resend": "^4.2.0",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.17",

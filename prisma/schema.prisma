@@ -39,6 +39,7 @@ model Shop {
 
   subscriptions       WaitlistSubscription[]
   notificationLogs    NotificationLog[]
+  expectedRestocks    ExpectedRestock[]
 }
 
 model WaitlistSubscription {
@@ -96,4 +97,21 @@ model NotificationLog {
   createdAt           DateTime @default(now())
 
   @@index([shopId, createdAt])
+}
+
+model ExpectedRestock {
+  id                  String   @id @default(cuid())
+  shopId              String
+  shop                Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  barcode             String
+  expectedDate        String
+  sourceName          String?
+  productNote         String?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([shopId, barcode])
+  @@index([shopId])
 }

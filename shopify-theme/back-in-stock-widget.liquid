@@ -34,6 +34,10 @@
   >
     Varsle meg når på lager
   </button>
+  <div
+    id="sw-bis-expected-date"
+    style="display: none; margin-top: 8px; font-size: 12.5px; line-height: 1.4; color: #4b5563; text-align: center; font-weight: 500;"
+  ></div>
 </div>
 
 <!-- Back in Stock Popup Modal -->
@@ -104,6 +108,7 @@
     var productImage = root.getAttribute("data-product-image");
 
     var triggerBtn = document.getElementById("sw-bis-trigger-btn");
+    var expectedDateEl = document.getElementById("sw-bis-expected-date");
     var modalBackdrop = document.getElementById("sw-bis-modal-backdrop");
     var closeBtn = document.getElementById("sw-bis-close-btn");
     var form = document.getElementById("sw-bis-form");
@@ -142,20 +147,45 @@
 
     mountWidgetInVenture();
 
-    // Load live widget customization from Vercel backend
+    var expectedRestocks = {};
+
+    function updateExpectedDateDisplay() {
+      if (!expectedDateEl) return;
+      if (currentVariant && !currentVariant.available) {
+        var barcode = currentVariant.barcode ? String(currentVariant.barcode).trim() : "";
+        var expectedText = barcode && expectedRestocks[barcode] ? String(expectedRestocks[barcode]).trim() : "";
+        if (expectedText) {
+          expectedDateEl.textContent = /^forventet/i.test(expectedText)
+            ? expectedText
+            : "Forventet tilbake på lager: " + expectedText;
+          expectedDateEl.style.display = "block";
+          return;
+        }
+      }
+      expectedDateEl.style.display = "none";
+      expectedDateEl.textContent = "";
+    }
+
+    // Load live widget customization & expected restock dates from Vercel CDN cache
     fetch(appUrl + "/api/subscribe?shop=" + encodeURIComponent(shopDomain))
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (!data || !data.widget) return;
-        var w = data.widget;
-        triggerBtn.textContent = w.buttonText;
-        triggerBtn.style.backgroundColor = w.buttonBgColor;
-        triggerBtn.style.color = w.buttonTextColor;
-        submitBtn.textContent = w.modalSubmitText;
-        submitBtn.style.backgroundColor = w.buttonBgColor;
-        submitBtn.style.color = w.buttonTextColor;
-        modalTitle.textContent = w.modalTitle;
-        modalSubtitle.textContent = w.modalSubtitle;
+        if (!data) return;
+        if (data.widget) {
+          var w = data.widget;
+          triggerBtn.textContent = w.buttonText;
+          triggerBtn.style.backgroundColor = w.buttonBgColor;
+          triggerBtn.style.color = w.buttonTextColor;
+          submitBtn.textContent = w.modalSubmitText;
+          submitBtn.style.backgroundColor = w.buttonBgColor;
+          submitBtn.style.color = w.buttonTextColor;
+          modalTitle.textContent = w.modalTitle;
+          modalSubtitle.textContent = w.modalSubtitle;
+        }
+        if (data.expectedRestocks && typeof data.expectedRestocks === "object") {
+          expectedRestocks = data.expectedRestocks;
+          updateExpectedDateDisplay();
+        }
       })
       .catch(function () {});
 
@@ -220,6 +250,7 @@
       } else {
         root.style.display = "none";
       }
+      updateExpectedDateDisplay();
     }
 
     // Initial check

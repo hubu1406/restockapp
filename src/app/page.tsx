@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Bell,
+  CalendarClock,
   CheckCircle2,
   Code2,
   Copy,
@@ -30,6 +31,9 @@ import {
   Users,
   X,
 } from "lucide-react";
+import IncomingStockTab, {
+  ExpectedRestockItem,
+} from "@/components/IncomingStockTab";
 
 interface ShopSettings {
   id: string;
@@ -105,6 +109,7 @@ interface DashboardData {
   topVariants: TopVariant[];
   subscriptions: Subscription[];
   notificationLogs: NotificationLogItem[];
+  expectedRestocks?: ExpectedRestockItem[];
   sampleEmailPreview: {
     subject: string;
     html: string;
@@ -146,7 +151,7 @@ export default function BackInStockDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<
-    "overview" | "subscribers" | "widget" | "email" | "setup"
+    "overview" | "subscribers" | "incoming" | "widget" | "email" | "setup"
   >("overview");
 
   // Filters for subscribers tab
@@ -544,6 +549,11 @@ export default function BackInStockDashboard() {
               id: "subscribers",
               label: `Waitlist Subscribers (${data.kpis.totalSubscriptions})`,
               icon: Users,
+            },
+            {
+              id: "incoming",
+              label: `Incoming Stock PDF (${(data.expectedRestocks || []).length})`,
+              icon: CalendarClock,
             },
             { id: "widget", label: "Widget Customizer & Simulator", icon: Palette },
             {
@@ -1545,6 +1555,15 @@ export default function BackInStockDashboard() {
               </ul>
             </div>
           </div>
+        ) : activeTab === "incoming" ? (
+          <IncomingStockTab
+            expectedRestocks={data.expectedRestocks || []}
+            buttonBgColor={data.shop.buttonBgColor}
+            buttonText={data.shop.buttonText}
+            getAuthHeaders={getAuthHeaders}
+            onRefresh={fetchDashboard}
+            onToast={showToast}
+          />
         ) : null}
       </main>
 
