@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { Shop, WaitlistSubscription } from "@prisma/client";
 import { prisma } from "./prisma";
+import { invalidatePendingVariantsCache } from "./cache";
 
 export interface EmailTemplateData {
   shop: Pick<
@@ -300,6 +301,8 @@ export async function dispatchBackInStockNotifications(
       ];
     })
   );
+
+  invalidatePendingVariantsCache();
 
   return {
     notifiedCount,

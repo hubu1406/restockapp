@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrCreateShop, prisma } from "@/lib/prisma";
 import { dispatchBackInStockNotifications, renderBackInStockEmail } from "@/lib/email";
 import { verifyShopifySessionToken } from "@/lib/shopify-session-token";
+import {
+  invalidatePendingVariantsCache,
+  invalidateWidgetConfigCache,
+} from "@/lib/cache";
 
 function authorizeRequest(req: NextRequest) {
   // If SHOPIFY_CLIENT_SECRET is configured, enforce strict Shopify Session Token verification
@@ -266,6 +270,8 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      invalidateWidgetConfigCache();
+
       return NextResponse.json({ ok: true, shop: updatedShop });
     }
 
@@ -274,6 +280,7 @@ export async function POST(req: NextRequest) {
       await prisma.waitlistSubscription.delete({
         where: { id: String(subscriptionId) },
       });
+      invalidatePendingVariantsCache();
       return NextResponse.json({ ok: true });
     }
 
@@ -283,6 +290,7 @@ export async function POST(req: NextRequest) {
         where: { id: String(subscriptionId) },
         data: { status: "PENDING", notifiedAt: null },
       });
+      invalidatePendingVariantsCache();
       return NextResponse.json({ ok: true });
     }
 
@@ -332,6 +340,8 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      invalidatePendingVariantsCache();
+
       return NextResponse.json({
         ok: true,
         importedCount,
@@ -362,6 +372,7 @@ export async function POST(req: NextRequest) {
           },
         },
       });
+      invalidatePendingVariantsCache();
       return NextResponse.json({ ok: true, message: "Mockup products cleared." });
     }
 

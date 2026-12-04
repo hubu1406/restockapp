@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrCreateShop, prisma } from "@/lib/prisma";
 import { verifyShopifyWebhookHmac } from "@/lib/shopify-hmac";
 import { dispatchBackInStockNotifications } from "@/lib/email";
+import { getPendingVariantIdsCached, normalizeShopDomain } from "@/lib/cache";
 
 interface ShopifyVariantPayload {
   id: number | string;
@@ -141,10 +142,7 @@ export async function POST(req: NextRequest) {
 
     // Strategy 2: If `inventory_levels/update` (no variant list in payload),
     // fetch live store catalog to identify currently in-stock variants BEFORE waking Neon
-    const normalizedShopDomain =
-      shopDomain.trim().toLowerCase() === "muskox.myshopify.com"
-        ? "pakklett.no"
-        : shopDomain.trim().toLowerCase();
+    const normalizedShopDomain = normalizeShopDomain(shopDomain);
 
     if (
       !hasVariantsPayload &&
@@ -159,18 +157,36 @@ export async function POST(req: NextRequest) {
     if (candidateVariantIds.size === 0) {
       return NextResponse.json({
         ok: true,
+        skippedDb: true,
         message: "No variants with positive stock identified.",
         notifiedCount: 0,
       });
     }
 
-    const shop = await getOrCreateShop(shopDomain);
+    // Check against Vercel's shared Data Cache of pending waitlist variant IDs.
+    // On normal customer orders (in-stock items selling down), nothing matches -> 0 Neon DB queries!
+    const pendingVariantIds = new Set(await getPendingVariantIdsCached(normalizedShopDomain));
+    const matchedVariantIds = Array.from(candidateVariantIds).filter((vid) =>
+      pendingVariantIds.has(vid)
+    );
 
-    // Find pending subscribers matching any of the candidate restocked variants
+    if (matchedVariantIds.length === 0) {
+      return NextResponse.json({
+        ok: true,
+        skippedDb: true,
+        message: "No in-stock variants match any pending waitlist; skipped Neon DB.",
+        notifiedCount: 0,
+      });
+    }
+
+    // Only wake Neon Postgres when a waitlisted out-of-stock variant is genuinely back in stock!
+    const shop = await getOrCreateShop(normalizedShopDomain);
+
+    // Find pending subscribers matching the restocked waitlisted variants
     const pendingSubs = await prisma.waitlistSubscription.findMany({
       where: {
         shopId: shop.id,
-        variantId: { in: Array.from(candidateVariantIds) },
+        variantId: { in: matchedVariantIds },
         status: "PENDING",
       },
       orderBy: { createdAt: "asc" },
