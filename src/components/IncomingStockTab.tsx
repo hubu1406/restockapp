@@ -447,7 +447,7 @@ export default function IncomingStockTab({
             <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Utsolgt produkt
             </div>
-            <div className="text-center text-sm text-slate-700 font-semibold">
+            <div className="text-center text-sm text-slate-700 font-normal">
               {expectedDateInput.trim()
                 ? /^forventet/i.test(expectedDateInput.trim())
                   ? expectedDateInput.trim()
